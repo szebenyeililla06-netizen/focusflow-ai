@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusFlow AI — Smart Study & Task Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.35s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .spinner {
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+          F
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight text-slate-900">FocusFlow</span>
+          <span class="text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full ml-1">AI</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span id="apiStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span> API Key Not Set
+        </span>
+        <button onclick="openApiModal()" class="text-sm font-medium px-3.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 transition flex items-center gap-2">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+          API Key
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+
+    <!-- Hero / Input Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 mb-8">
+      <div class="max-w-3xl">
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mb-2">
+          Turn any overwhelming goal into an actionable study session.
+        </h1>
+        <p class="text-slate-500 text-sm sm:text-base mb-6">
+          Enter your exam topic or project deadline, pick your available time, and let Gemini AI build a structured checklist, Pomodoro workflow, and quick quiz.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div class="md:col-span-6">
+          <label for="topicInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">What are you working on?</label>
+          <input
+            id="topicInput"
+            type="text"
+            placeholder="e.g. Macroeconomics exam: Monetary Policy and Inflation"
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm transition"
+          />
+        </div>
+
+        <div class="md:col-span-3">
+          <label for="timeInput" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Available Time</label>
+          <select id="timeInput" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm bg-white transition">
+            <option value="30 minutes">30 minutes</option>
+            <option value="1 hour">1 hour</option>
+            <option value="2 hours" selected>2 hours</option>
+            <option value="3 hours">3 hours</option>
+            <option value="4 hours">4 hours</option>
+          </select>
+        </div>
+
+        <div class="md:col-span-3 flex items-end">
+          <button
+            id="generateBtn"
+            onclick="generatePlan()"
+            class="w-full py-3 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2"
+          >
+            <span id="btnText">Generate Plan</span>
+            <span id="btnSpinner" class="spinner hidden"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Error / Info Banner -->
+      <div id="alertBox" class="hidden mt-4 p-3.5 rounded-xl text-sm flex items-start gap-2.5 fade-in">
+        <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div id="alertMessage"></div>
+      </div>
+    </section>
+
+    <!-- Results Workspace (Hidden until generated) -->
+    <section id="workspace" class="hidden fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Plan & Quiz Tabs -->
+        <div class="lg:col-span-8 space-y-6">
+          <!-- Tabs Header -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="border-b border-slate-200 px-6 pt-4 flex items-center justify-between flex-wrap gap-3">
+              <div class="flex gap-6">
+                <button id="tabPlanBtn" onclick="switchTab('plan')" class="pb-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition">
+                  Study Plan & Checklist
+                </button>
+                <button id="tabQuizBtn" onclick="switchTab('quiz')" class="pb-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                  Quick Quiz <span id="quizCountBadge" class="ml-1 text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">3</span>
+                </button>
+              </div>
+              <button onclick="generatePlan()" class="mb-3 text-xs font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Regenerate
+              </button>
+            </div>
+
+            <!-- TAB 1: PLAN -->
+            <div id="planTab" class="p-6">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <h2 id="planTitle" class="text-lg font-bold text-slate-900">Your Personalized Study Plan</h2>
+                  <p id="planSummary" class="text-sm text-slate-500 mt-0.5"></p>
+                </div>
+                <div class="text-right">
+                  <span id="progressText" class="text-sm font-bold text-indigo-600">0%</span>
+                  <p class="text-xs text-slate-400">completed</p>
+                </div>
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="w-full bg-slate-100 rounded-full h-2.5 mb-6 overflow-hidden">
+                <div id="progressBar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+
+              <!-- Checklist Items -->
+              <div id="taskList" class="space-y-3"></div>
+            </div>
+
+            <!-- TAB 2: QUIZ -->
+            <div id="quizTab" class="p-6 hidden">
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <h2 class="text-lg font-bold text-slate-900">Active Recall Quick Quiz</h2>
+                  <p class="text-sm text-slate-500">Test your understanding of the core concepts.</p>
+                </div>
+                <div id="quizScoreBox" class="text-sm font-semibold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700">
+                  Score: <span id="quizScore">0</span> / <span id="quizTotal">3</span>
+                </div>
+              </div>
+              <div id="quizList" class="space-y-5"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Pomodoro Timer & AI Tip -->
+        <div class="lg:col-span-4 space-y-6">
+          <!-- Pomodoro Card -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-slate-900 text-sm uppercase tracking-wider">Pomodoro Timer</h3>
+              <span id="timerModeLabel" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">Focus</span>
+            </div>
+
+            <div class="flex justify-center gap-2 mb-5">
+              <button onclick="setTimerMode(25, 'Focus')" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 transition">25m Focus</button>
+              <button onclick="setTimerMode(5, 'Short Break')" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 transition">5m Break</button>
+              <button onclick="setTimerMode(15, 'Long Break')" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 hover:text-amber-700 transition">15m Break</button>
+            </div>
+
+            <div id="timerDisplay" class="text-5xl font-extrabold text-slate-900 tracking-tight tabular-nums my-4">
+              25:00
+            </div>
+
+            <div class="flex items-center justify-center gap-3 mt-5">
+              <button id="timerStartBtn" onclick="toggleTimer()" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+                Start
+              </button>
+              <button onclick="resetTimer()" class="py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-sm transition">
+                Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- AI Study Strategy Card -->
+          <div class="bg-indigo-50 rounded-2xl border border-indigo-100 p-6">
+            <div class="flex items-center gap-2 mb-2">
+              <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              <h3 class="font-bold text-indigo-950 text-sm">AI Focus Strategy</h3>
+            </div>
+            <p id="aiProTip" class="text-sm text-indigo-900/80 leading-relaxed">
+              Break your study session into focused intervals and test yourself immediately after reviewing each core concept.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-5 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+      <span>FocusFlow AI — Built for Global AI Builder's Challenge 2026</span>
+      <span>Powered by Google Gemini API</span>
+    </div>
+  </footer>
+
+  <!-- API Key Modal -->
+  <div id="apiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">Configure Gemini API Key</h3>
+        <button onclick="closeApiModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-sm text-slate-500 mb-4">
+        Your API key is stored locally in your browser (<code class="text-xs bg-slate-100 px-1 py-0.5 rounded">localStorage</code>) and sent directly to Google's Gemini API.
+      </p>
+      <input
+        id="apiKeyInput"
+        type="password"
+        placeholder="Paste your AIza... key here"
+        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none text-sm mb-4"
+      />
+      <div class="flex items-center justify-between gap-3">
+        <button onclick="useDemoMode()" class="text-xs font-semibold text-indigo-600 hover:underline">
+          Try Demo Mode (No Key)
+        </button>
+        <div class="flex gap-2">
+          <button onclick="closeApiModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button onclick="saveApiKey()" class="px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white">Save Key</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- State ---
+    let currentTasks = [];
+    let currentQuiz = [];
+    let quizScore = 0;
+    let demoMode = false;
+
+    // Timer state
+    let timerSeconds = 25 * 60;
+    let timerDefault = 25 * 60;
+    let timerInterval = null;
+
+    // --- Init ---
+    window.addEventListener('DOMContentLoaded', () => {
+      updateApiBadge();
+    });
+
+    function getApiKey() {
+      return localStorage.getItem('focusflow_gemini_key') || '';
+    }
+
+    function updateApiBadge() {
+      const badge = document.getElementById('apiStatusBadge');
+      const key = getApiKey();
+      if (key) {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Gemini API Connected';
+      } else if (demoMode) {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-500"></span> Demo Mode Active';
+      } else {
+        badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> API Key Not Set';
+      }
+    }
+
+    // --- Modal Controls ---
+    function openApiModal() {
+      document.getElementById('apiKeyInput').value = getApiKey();
+      document.getElementById('apiModal').classList.remove('hidden');
+      document.getElementById('apiModal').classList.add('flex');
+    }
+
+    function closeApiModal() {
+      document.getElementById('apiModal').classList.add('hidden');
+      document.getElementById('apiModal').classList.remove('flex');
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('apiKeyInput').value.trim();
+      if (val) {
+        localStorage.setItem('focusflow_gemini_key', val);
+        demoMode = false;
+        hideAlert();
+      } else {
+        localStorage.removeItem('focusflow_gemini_key');
+      }
+      updateApiBadge();
+      closeApiModal();
+    }
+
+    function useDemoMode() {
+      demoMode = true;
+      updateApiBadge();
+      closeApiModal();
+      showAlert('Demo Mode enabled. You can test the full workflow with sample AI responses, or add your Gemini API key anytime.', 'info');
+    }
+
+    // --- Alerts ---
+    function showAlert(msg, type = 'error') {
+      const box = document.getElementById('alertBox');
+      const text = document.getElementById('alertMessage');
+      box.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'border-red-200', 'bg-indigo-50', 'text-indigo-700', 'border-indigo-200');
+      if (type === 'error') {
+        box.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200');
+      } else {
+        box.classList.add('bg-indigo-50', 'text-indigo-700', 'border', 'border-indigo-200');
+      }
+      text.textContent = msg;
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBox').classList.add('hidden');
+    }
+
+    // --- Generate Plan via Gemini API ---
+    async function generatePlan() {
+      const topic = document.getElementById('topicInput').value.trim();
+      const time = document.getElementById('timeInput').value;
+
+      if (!topic) {
+        showAlert('Please enter a study topic or goal before generating a plan.');
+        return;
+      }
+
+      const apiKey = getApiKey();
+      if (!apiKey && !demoMode) {
+        showAlert('Please click "API Key" in the top right to enter your free Gemini API key (or select Demo Mode).');
+        openApiModal();
+        return;
+      }
+
+      hideAlert();
+      setLoading(true);
+
+      try {
+        let data;
+        if (demoMode && !apiKey) {
+          await new Promise(r => setTimeout(r, 900));
+          data = getDemoData(topic, time);
+        } else {
+          data = await callGeminiApi(apiKey, topic, time);
+        }
+
+        renderWorkspace(data);
+      } catch (err) {
+        console.error(err);
+        showAlert('Could not generate plan: ' + (err.message || 'Check your API key and internet connection.'));
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function callGeminiApi(apiKey, topic, time) {
+      const prompt = `You are an expert study coach. Create a structured, actionable study plan for the following goal:
+Topic: "${topic}"
+Available Time: "${time}"
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "title": "Short motivating title for the session",
+  "summary": "1-sentence overview of the strategy",
+  "proTip": "1 concise, practical study tip specific to this topic",
+  "tasks": [
+    {
+      "step": "Clear action item title",
+      "duration": "e.g. 20 mins",
+      "details": "1 short sentence explaining what to focus on"
+    }
+  ],
+  "quiz": [
+    {
+      "question": "A clear multiple-choice question testing a core concept of the topic",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correctIndex": 0,
+      "explanation": "1 short sentence explaining why this answer is correct"
+    }
+  ]
+}
+Requirements:
+- Include 4 to 6 realistic tasks whose durations add up to approximately ${time}.
+- Include exactly 3 multiple-choice quiz questions.`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `HTTP ${response.status}`);
+      }
+
+      const json = await response.json();
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('Empty response from Gemini API.');
+      return JSON.parse(rawText);
+    }
+
+    function getDemoData(topic, time) {
+      return {
+        title: `Focused Sprint: ${topic}`,
+        summary: `A structured ${time} roadmap combining core concept review, active recall, and targeted practice.`,
+        proTip: `After each block on "${topic}", close your notes and explain the main mechanism out loud in 60 seconds to lock in retention.`,
+        tasks: [
+          { step: "Map Core Concepts & Definitions", duration: "20 mins", details: "Skim headings and write down the 5 most important terms and formulas." },
+          { step: "Deep Dive into Key Mechanisms", duration: "35 mins", details: "Study cause-and-effect relationships and draw one summary diagram." },
+          { step: "Short Active Break", duration: "10 mins", details: "Step away from the screen, stretch, and hydrate to reset focus." },
+          { step: "Applied Problem Solving", duration: "35 mins", details: "Work through 2–3 realistic exam scenarios without looking at solutions." },
+          { step: "Active Recall & Quick Quiz", duration: "20 mins", details: "Switch to the Quick Quiz tab and review any weak spots." }
+        ],
+        quiz: [
+          {
+            question: "What is the primary goal of contractionary monetary policy during high inflation?",
+            options: [
+              "Increase government spending",
+              "Slow down aggregate demand by raising interest rates",
+              "Lower reserve requirements for commercial banks",
+              "Encourage higher consumer borrowing"
+            ],
+            correctIndex: 1,
+            explanation: "Raising interest rates makes borrowing more expensive, cooling down spending and helping bring inflation back to target."
+          },
+          {
+            question: "Which tool do central banks most commonly use to influence short-term interest rates?",
+            options: [
+              "Corporate income tax rates",
+              "Import tariffs",
+              "Open market operations",
+              "Minimum wage legislation"
+            ],
+            correctIndex: 2,
+            explanation: "Buying and selling government securities in open market operations directly adjusts bank reserves and short-term rates."
+          },
+          {
+            question: "According to the short-run Phillips Curve, what trade-off is typically observed?",
+            options: [
+              "Lower unemployment is associated with higher inflation",
+              "Higher GDP always causes deflation",
+              "Higher interest rates eliminate unemployment",
+              "Inflation and unemployment never interact"
+            ],
+            correctIndex: 0,
+            explanation: "In the short run, tighter labor markets (lower unemployment) tend to put upward pressure on wages and prices."
+          }
+        ]
+      };
+    }
+
+    function setLoading(isLoading) {
+      const btn = document.getElementById('generateBtn');
+      const txt = document.getElementById('btnText');
+      const spn = document.getElementById('btnSpinner');
+      btn.disabled = isLoading;
+      btn.classList.toggle('opacity-80', isLoading);
+      txt.textContent = isLoading ? 'Building Plan...' : 'Generate Plan';
+      spn.classList.toggle('hidden', !isLoading);
+    }
+
+    // --- Render Workspace ---
+    function renderWorkspace(data) {
+      document.getElementById('workspace').classList.remove('hidden');
+      document.getElementById('planTitle').textContent = data.title || 'Your Study Plan';
+      document.getElementById('planSummary').textContent = data.summary || '';
+      document.getElementById('aiProTip').textContent = data.proTip || '';
+
+      // Tasks
+      currentTasks = (data.tasks || []).map((t, i) => ({ ...t, done: false, id: i }));
+      renderTasks();
+
+      // Quiz
+      currentQuiz = (data.quiz || []).map((q, i) => ({ ...q, answered: false, id: i }));
+      quizScore = 0;
+      document.getElementById('quizCountBadge').textContent = currentQuiz.length;
+      document.getElementById('quizTotal').textContent = currentQuiz.length;
+      document.getElementById('quizScore').textContent = '0';
+      renderQuiz();
+
+      switchTab('plan');
+    }
+
+    function renderTasks() {
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+      currentTasks.forEach((task, idx) => {
+        const div = document.createElement('div');
+        div.className = `p-4 rounded-xl border transition flex items-start gap-3.5 cursor-pointer ${
+          task.done ? 'bg-slate-50 border-slate-200 opacity-75' : 'bg-white border-slate-200 hover:border-indigo-300'
+        }`;
+        div.onclick = () => toggleTask(idx);
+        div.innerHTML = `
+          <input type="checkbox" ${task.done ? 'checked' : ''} class="mt-1 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" onclick="event.stopPropagation(); toggleTask(${idx})" />
+          <div class="flex-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h4 class="font-semibold text-sm ${task.done ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(task.step)}</h4>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">${escapeHtml(task.duration)}</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">${escapeHtml(task.details)}</p>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+      updateProgress();
+    }
+
+    function toggleTask(idx) {
+      currentTasks[idx].done = !currentTasks[idx].done;
+      renderTasks();
+    }
+
+    function updateProgress() {
+      const total = currentTasks.length || 1;
+      const done = currentTasks.filter(t => t.done).length;
+      const pct = Math.round((done / total) * 100);
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('progressText').textContent = pct + '%';
+    }
+
+    // --- Render Quiz ---
+    function renderQuiz() {
+      const list = document.getElementById('quizList');
+      list.innerHTML = '';
+      currentQuiz.forEach((q, qIdx) => {
+        const card = document.createElement('div');
+        card.className = 'p-5 rounded-xl border border-slate-200 bg-slate-50/50';
+        let optionsHtml = q.options.map((opt, oIdx) => `
+          <button
+            id="q-${qIdx}-opt-${oIdx}"
+            onclick="answerQuiz(${qIdx}, ${oIdx})"
+            class="w-full text-left px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-400 text-sm text-slate-700 transition"
+          >
+            ${escapeHtml(opt)}
+          </button>
+        `).join('');
+
+        card.innerHTML = `
+          <p class="font-semibold text-sm text-slate-900 mb-3">${qIdx + 1}. ${escapeHtml(q.question)}</p>
+          <div class="space-y-2">${optionsHtml}</div>
+          <div id="q-${qIdx}-feedback" class="hidden mt-3 text-xs p-3 rounded-lg"></div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function answerQuiz(qIdx, oIdx) {
+      const q = currentQuiz[qIdx];
+      if (q.answered) return;
+      q.answered = true;
+
+      const isCorrect = oIdx === q.correctIndex;
+      if (isCorrect) {
+        quizScore++;
+        document.getElementById('quizScore').textContent = quizScore;
+      }
+
+      q.options.forEach((_, idx) => {
+        const btn = document.getElementById(`q-${qIdx}-opt-${idx}`);
+        btn.disabled = true;
+        if (idx === q.correctIndex) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800', 'font-semibold');
+        } else if (idx === oIdx && !isCorrect) {
+          btn.classList.remove('border-slate-200', 'bg-white');
+          btn.classList.add('border-red-400', 'bg-red-50', 'text-red-700');
+        }
+      });
+
+      const fb = document.getElementById(`q-${qIdx}-feedback`);
+      fb.classList.remove('hidden');
+      fb.classList.add(isCorrect ? 'bg-emerald-50' : 'bg-amber-50', isCorrect ? 'text-emerald-800' : 'text-amber-800');
+      fb.innerHTML = `<strong>${isCorrect ? 'Correct!' : 'Not quite.'}</strong> ${escapeHtml(q.explanation)}`;
+    }
+
+    // --- Tabs ---
+    function switchTab(tab) {
+      const planTab = document.getElementById('planTab');
+      const quizTab = document.getElementById('quizTab');
+      const planBtn = document.getElementById('tabPlanBtn');
+      const quizBtn = document.getElementById('tabQuizBtn');
+
+      if (tab === 'plan') {
+        planTab.classList.remove('hidden');
+        quizTab.classList.add('hidden');
+        planBtn.className = 'pb-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition';
+        quizBtn.className = 'pb-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+      } else {
+        planTab.classList.add('hidden');
+        quizTab.classList.remove('hidden');
+        quizBtn.className = 'pb-3.5 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 transition';
+        planBtn.className = 'pb-3.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+      }
+    }
+
+    // --- Pomodoro Timer ---
+    function updateTimerDisplay() {
+      const mins = Math.floor(timerSeconds / 60).toString().padStart(2, '0');
+      const secs = (timerSeconds % 60).toString().padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+    }
+
+    function setTimerMode(minutes, label) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = minutes * 60;
+      timerDefault = minutes * 60;
+      document.getElementById('timerModeLabel').textContent = label;
+      document.getElementById('timerStartBtn').textContent = 'Start';
+      updateTimerDisplay();
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById('timerStartBtn');
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = 'Resume';
+      } else {
+        btn.textContent = 'Pause';
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) {
+            timerSeconds--;
+            updateTimerDisplay();
+          } else {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            btn.textContent = 'Start';
+            alert('Time is up! Great focus session.');
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = timerDefault;
+      document.getElementById('timerStartBtn').textContent = 'Start';
+      updateTimerDisplay();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+  </script>
+</body>
+</html>
